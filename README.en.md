@@ -27,12 +27,12 @@ Independent editor & preview themes · Local VS Code JSON import · 5 built-in d
 
 **All original Markpad features are preserved, with the following additions and adjustments:**
 
-- **Independent Editor & Preview Themes**: Switch light/dark/system appearance separately for editor and preview, and import local VS Code `.json` / `.jsonc` theme files.
-- **5 Built-in Dual-Mode Preview Themes**: Includes `Cobalt`, `Classic`, `Paper`, `Minimal`, and `Docs` (plus `Default (Markpad)`), following the active preview appearance.
-- **External CSS Import & Typora Compatibility**: Import single/multiple `.css` files or an entire folder, switch/delete themes, and open the theme directory with automatic local `@import` inlining and preview-scoped isolation.
-- **Synced HTML / PDF Export**: Exported HTML and printed/exported PDF documents apply the active preview theme styling.
-- **Scroll Sync Enabled by Default**: Split view turns on bi-directional preview/source scroll sync out of the box.
-- **Isolated Configuration**: Uses its own identifier (`com.dl.markpad-dl`), so it never conflicts with the original Markpad installation.
+- **Independent Editor & Preview Themes**: Switch light / dark / system mode and theme styles independently
+- **5 Built-in Preview Themes**: Includes `Cobalt`, `Classic`, `Paper`, `Minimal`, and `Docs` (plus `Default (Markpad)`)
+- **Import Local VS Code Themes**: Supports `.json` / `.jsonc` theme files
+- **Local CSS & Typora Compatibility**: Import multiple files or scan an entire folder
+- **Synced HTML / PDF Export**: Applies the active preview theme when exporting to HTML or PDF
+- **Isolated Configuration**: Separate config directory that never conflicts with the original Markpad
 
 ## Preview
 
