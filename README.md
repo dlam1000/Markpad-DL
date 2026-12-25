@@ -6,7 +6,7 @@
 
 **基于 [sftwrdotdev/Markpad](https://github.com/sftwrdotdev/Markpad) 定制的轻量 Markdown 阅读与编辑器**
 
-内置 5 套双模式预览主题 · 外部 CSS / Typora 主题导入 · HTML / PDF 导出联动 · 默认双向滚动同步
+编辑器与预览区独立主题 · 本地 VS Code JSON 导入 · 5 套内置双模式主题 · 外部 CSS / Typora 主题导入
 
 <p>
   <a href="https://github.com/dlam1000/Markpad-DL/releases/latest"><img src="https://img.shields.io/github/v/release/dlam1000/Markpad-DL?label=Release&color=blue" alt="Release" /></a>
@@ -25,9 +25,10 @@
 
 ## 功能
 
-保留原版 Markpad 全部功能，在此基础上新增与调整了以下特性：
+**保留原版 Markpad 全部功能，在此基础上新增与调整了以下特性：**
 
-- **5 套内置双模式预览主题**：内置 `Cobalt`、`Classic`、`Paper`、`Minimal`、`Docs`（以及 `默认（Markpad 原版）`），自动跟随浅色 / 深色外观切换。
+- **编辑器与预览区独立主题**：编辑器与预览区各自独立切换浅色 / 深色 / 跟随系统，并支持多选导入本地 VS Code `.json` / `.jsonc` 主题文件。
+- **5 套内置双模式预览主题**：内置 `Cobalt`、`Classic`、`Paper`、`Minimal`、`Docs`（以及 `默认（Markpad 原版）`），自动跟随预览外观切换。
 - **外部 CSS 导入与 Typora 兼容**：支持多选导入 `.css` 文件或批量导入文件夹、切换、删除及打开主题目录，自动内联本地 `@import` 并做好样式隔离。
 - **HTML / PDF 导出联动**：导出 HTML 与打印 / 导出 PDF 时同步应用当前预览主题。
 - **默认同步滚动**：分屏视图默认开启预览区与源码区双向滚动同步。
@@ -41,7 +42,7 @@
 
 ### Paper 主题（分屏预览）
 
-![Markpad-DL Paper 主题预览](docs/images/preview-paper.jpg)
+![Markpad-DL Paper 主题预览](docs/images/preview-paper.png)
 
 ### 主题设置与外部 CSS 导入
 

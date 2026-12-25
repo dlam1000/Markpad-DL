@@ -6,7 +6,7 @@
 
 **A lightweight Markdown reader and editor customized from [sftwrdotdev/Markpad](https://github.com/sftwrdotdev/Markpad)**
 
-5 built-in dual-mode preview themes · External CSS & Typora theme import · Synced HTML / PDF export · Bi-directional scroll sync by default
+Independent editor & preview themes · Local VS Code JSON import · 5 built-in dual-mode themes · External CSS & Typora import
 
 <p>
   <a href="https://github.com/dlam1000/Markpad-DL/releases/latest"><img src="https://img.shields.io/github/v/release/dlam1000/Markpad-DL?label=Release&color=blue" alt="Release" /></a>
@@ -25,9 +25,10 @@
 
 ## Features
 
-All original Markpad features are preserved, with the following additions and adjustments:
+**All original Markpad features are preserved, with the following additions and adjustments:**
 
-- **5 Built-in Dual-Mode Preview Themes**: Includes `Cobalt`, `Classic`, `Paper`, `Minimal`, and `Docs` (plus `Default (Markpad)`), automatically following the active light/dark appearance.
+- **Independent Editor & Preview Themes**: Switch light/dark/system appearance separately for editor and preview, and import local VS Code `.json` / `.jsonc` theme files.
+- **5 Built-in Dual-Mode Preview Themes**: Includes `Cobalt`, `Classic`, `Paper`, `Minimal`, and `Docs` (plus `Default (Markpad)`), following the active preview appearance.
 - **External CSS Import & Typora Compatibility**: Import single/multiple `.css` files or an entire folder, switch/delete themes, and open the theme directory with automatic local `@import` inlining and preview-scoped isolation.
 - **Synced HTML / PDF Export**: Exported HTML and printed/exported PDF documents apply the active preview theme styling.
 - **Scroll Sync Enabled by Default**: Split view turns on bi-directional preview/source scroll sync out of the box.
@@ -41,7 +42,7 @@ All original Markpad features are preserved, with the following additions and ad
 
 ### Paper Theme (Split View)
 
-![Markpad-DL Paper Theme Preview](docs/images/preview-paper.jpg)
+![Markpad-DL Paper Theme Preview](docs/images/preview-paper.png)
 
 ### Theme Settings & External CSS Import
 
