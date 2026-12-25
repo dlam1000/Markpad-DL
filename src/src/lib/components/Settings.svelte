@@ -312,6 +312,9 @@
 	let savedVscodeThemes = $state<string[]>([]);
 	let themeImportUrl = $state('');
 	let importingTheme = $state(false);
+	let importingLocalVscodeTheme = $state(false);
+	let vscodeThemeStatus = $state('');
+	let vscodeThemeIsError = $state(false);
 	let savedPreviewThemes = $state<PreviewThemeEntry[]>([]);
 	let importingPreviewTheme = $state(false);
 	let previewThemeStatus = $state('');
@@ -675,6 +678,8 @@
 	async function importVscodeTheme() {
 		if (!themeImportUrl) return;
 		importingTheme = true;
+		vscodeThemeStatus = '';
+		vscodeThemeIsError = false;
 		try {
 			const name = await commands.fetchVscodeTheme(themeImportUrl);
 			themeImportUrl = '';
@@ -682,9 +687,46 @@
 			onSetTheme?.(`vscode:${name}`);
 		} catch (e) {
 			console.error('Failed to import theme:', e);
-			alert(`Failed to import theme: ${e}`);
+			vscodeThemeIsError = true;
+			vscodeThemeStatus = `${t('settings.vscodeThemeImportFailed', settings.language)} ${String(e)}`;
 		} finally {
 			importingTheme = false;
+		}
+	}
+
+	async function importLocalVscodeThemes() {
+		vscodeThemeStatus = '';
+		vscodeThemeIsError = false;
+		try {
+			const selected = await open({
+				multiple: true,
+				directory: false,
+				filters: [{ name: 'VS Code Theme JSON', extensions: ['json', 'jsonc'] }],
+			});
+			if (!selected) return;
+			const paths = Array.isArray(selected) ? selected : [selected];
+			if (paths.length === 0) return;
+			importingLocalVscodeTheme = true;
+			const imported = await commands.importVscodeThemeFiles(paths);
+			await loadVscodeThemes();
+			if (imported.length > 0) {
+				onSetTheme?.(`vscode:${imported[0]}`);
+			}
+			vscodeThemeStatus = t('settings.vscodeThemeImportSuccess', settings.language).replace('{{count}}', String(imported.length));
+		} catch (e) {
+			console.error('Failed to import local VS Code theme:', e);
+			vscodeThemeIsError = true;
+			vscodeThemeStatus = `${t('settings.vscodeThemeImportFailed', settings.language)} ${String(e)}`;
+		} finally {
+			importingLocalVscodeTheme = false;
+		}
+	}
+
+	async function openVscodeThemesFolder() {
+		try {
+			await commands.openVscodeThemesDir();
+		} catch (e) {
+			console.error('Failed to open VS Code themes folder:', e);
 		}
 	}
 
@@ -858,7 +900,7 @@
 			</div>
 		</div>
 	{:else if row.id === 'appearance-theme'}
-		<div class="setting-item">
+		<div class="setting-item" data-search-target="appearance-theme">
 			<label for="appearance-theme">{t(row.labelKey, settings.language)}</label>
 			{#if theme.startsWith('vscode:')}
 				<button class="delete-theme" onclick={() => deleteTheme(theme.replace('vscode:', ''))}>
@@ -891,17 +933,22 @@
 			</div>
 		</div>
 	{:else if row.id === 'theme-import'}
-		<div class="setting-block">
+		<div class="setting-block" data-search-target="theme-import">
 			<div class="setting-block-row">
 				<label for="theme-import">{t(row.labelKey, settings.language)}</label>
-				<button
-					class="reset-text-btn"
-					onclick={() =>
-						openUrl('https://vscodethemes.com/')
-							.catch(() => window.open('https://vscodethemes.com/', '_blank'))}
-				>
-					{t('settings.browseThemes', settings.language)}
-				</button>
+				<div class="theme-block-links">
+					<button
+						class="reset-text-btn"
+						onclick={() =>
+							openUrl('https://vscodethemes.com/')
+								.catch(() => window.open('https://vscodethemes.com/', '_blank'))}
+					>
+						{t('settings.browseThemes', settings.language)}
+					</button>
+					<button class="reset-text-btn" onclick={openVscodeThemesFolder}>
+						{t('settings.openVscodeThemesFolder', settings.language)}
+					</button>
+				</div>
 			</div>
 			<div class="setting-block-row">
 				<input
@@ -916,9 +963,42 @@
 					{importingTheme ? t('settings.importing', settings.language) : t('settings.import', settings.language)}
 				</button>
 			</div>
+			<div class="setting-block-row">
+				<button class="import-btn" onclick={importLocalVscodeThemes} disabled={importingLocalVscodeTheme}>
+					{importingLocalVscodeTheme ? t('settings.importing', settings.language) : t('settings.importVscodeJsonFiles', settings.language)}
+				</button>
+			</div>
+			{#if vscodeThemeStatus}
+				<p class="setting-hint" style={vscodeThemeIsError ? 'color: var(--color-danger-fg);' : ''}>{vscodeThemeStatus}</p>
+			{/if}
+		</div>
+	{:else if row.id === 'preview-color-mode'}
+		<div class="setting-item" data-search-target="preview-color-mode">
+			<label for="preview-color-mode-system">{t(row.labelKey, settings.language)}</label>
+			<div class="preview-mode-segmented" role="group" aria-label={t(row.labelKey, settings.language)}>
+				<button
+					type="button"
+					id="preview-color-mode-system"
+					class:active={settings.previewColorMode === 'system'}
+					onclick={() => { settings.previewColorMode = 'system'; }}>
+					{t('settings.themeFollowSystem', settings.language)}
+				</button>
+				<button
+					type="button"
+					class:active={settings.previewColorMode === 'light'}
+					onclick={() => { settings.previewColorMode = 'light'; }}>
+					{t('settings.themeDefaultLight', settings.language)}
+				</button>
+				<button
+					type="button"
+					class:active={settings.previewColorMode === 'dark'}
+					onclick={() => { settings.previewColorMode = 'dark'; }}>
+					{t('settings.themeDefaultDark', settings.language)}
+				</button>
+			</div>
 		</div>
 	{:else if row.id === 'preview-theme'}
-		<div class="setting-item">
+		<div class="setting-item" data-search-target="preview-theme">
 			<label for="preview-theme">{t(row.labelKey, settings.language)}</label>
 			{#if settings.previewTheme.startsWith('custom:')}
 				<button class="delete-theme" onclick={() => deletePreviewTheme(settings.previewTheme.slice('custom:'.length))}>
@@ -960,7 +1040,7 @@
 			</div>
 		</div>
 	{:else if row.id === 'preview-theme-import'}
-		<div class="setting-block">
+		<div class="setting-block" data-search-target="preview-theme-import">
 			<div class="setting-block-row">
 				<label for="preview-theme-import-btn">{t(row.labelKey, settings.language)}</label>
 				<button class="reset-text-btn" onclick={openPreviewThemesFolder}>
@@ -975,6 +1055,7 @@
 					{t('settings.importCssFolder', settings.language)}
 				</button>
 			</div>
+			<p class="setting-hint">{t('settings.previewColorModeCustomHint', settings.language)}</p>
 			{#if previewThemeStatus}
 				<p class="setting-hint" style={previewThemeIsError ? 'color: var(--color-danger-fg);' : ''}>{previewThemeStatus}</p>
 			{/if}
@@ -1445,20 +1526,50 @@
 						{/each}
 					</div>
 					{:else if activeCategory === 'colors'}
-						<div class="settings-group">
+						<div class="settings-group theme-page-group">
 							<div class="settings-group-header">
 								<h2>{t('settings.theme', settings.language)}</h2>
-								<button
-									class="reset-text-btn"
-									class:disabled={!colorsSettingsModified}
-									onclick={() => SETTINGS_PANES.colors.reset?.(settings)}>
-									{t('settings.resetColors', settings.language)}
-								</button>
 							</div>
 
-							{#each SETTINGS_PANES.colors.rows as row (row.id)}
-								{@render settingRow(row)}
-							{/each}
+							<section class="theme-section-card">
+								<div class="theme-section-header">
+									<h3>{t('settings.editorThemeSection', settings.language)}</h3>
+									<p class="theme-section-desc">{t('settings.editorThemeSectionHint', settings.language)}</p>
+								</div>
+								{#each SETTINGS_PANES.colors.rows.filter((r) => r.id === 'appearance-theme' || r.id === 'theme-import') as row (row.id)}
+									{@render settingRow(row)}
+								{/each}
+							</section>
+
+							<section class="theme-section-card">
+								<div class="theme-section-header">
+									<h3>{t('settings.previewThemeSection', settings.language)}</h3>
+								</div>
+								{#each SETTINGS_PANES.colors.rows.filter((r) => r.id === 'preview-color-mode' || r.id === 'preview-theme' || r.id === 'preview-theme-import') as row (row.id)}
+									{@render settingRow(row)}
+								{/each}
+							</section>
+
+							<details class="toolbar-settings toolbar-settings-accordion theme-advanced-accordion">
+								<summary class="toolbar-settings-summary">
+									<span class="toolbar-settings-chevron" aria-hidden="true"></span>
+									<span>{t('settings.customColorTweaks', settings.language)}</span>
+								</summary>
+								<div class="toolbar-settings-body">
+									<div class="toolbar-section-header">
+										<button
+											type="button"
+											class="reset-text-btn"
+											class:disabled={!colorsSettingsModified}
+											onclick={() => SETTINGS_PANES.colors.reset?.(settings)}>
+											{t('settings.resetColors', settings.language)}
+										</button>
+									</div>
+									{#each SETTINGS_PANES.colors.rows.filter((r) => !['appearance-theme', 'theme-import', 'preview-color-mode', 'preview-theme', 'preview-theme-import'].includes(r.id)) as row (row.id)}
+										{@render settingRow(row)}
+									{/each}
+								</div>
+							</details>
 						</div>
 					{:else if activeCategory === 'toolbars'}
 					<div class="settings-group">
@@ -2396,6 +2507,92 @@
 	.theme-import-url {
 		flex: 1;
 		min-width: 0;
+	}
+
+	.theme-page-group {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+
+	.theme-section-card {
+		border: 1px solid var(--color-border-default);
+		border-radius: 8px;
+		padding: 12px 14px 4px;
+		background: var(--color-canvas-subtle);
+	}
+
+	.theme-section-card > :global(.setting-item:last-child),
+	.theme-section-card > :global(.setting-block:last-child) {
+		border-bottom: none;
+	}
+
+	.theme-section-header {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding-bottom: 6px;
+		border-bottom: 1px solid var(--color-border-muted);
+	}
+
+	.theme-section-header h3 {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--color-fg-default);
+	}
+
+	.theme-section-desc {
+		margin: 0;
+		font-size: 11px;
+		color: var(--color-fg-muted);
+	}
+
+	.theme-block-links {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex-shrink: 0;
+	}
+
+	.preview-mode-segmented {
+		display: inline-flex;
+		border: 1px solid var(--color-border-default);
+		border-radius: 6px;
+		overflow: hidden;
+		background: var(--color-canvas-default);
+	}
+
+	.preview-mode-segmented button {
+		border: none;
+		border-right: 1px solid var(--color-border-muted);
+		background: transparent;
+		color: var(--color-fg-muted);
+		padding: 5px 10px;
+		font-size: 12px;
+		font-family: inherit;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background-color 0.12s ease, color 0.12s ease;
+	}
+
+	.preview-mode-segmented button:last-child {
+		border-right: none;
+	}
+
+	.preview-mode-segmented button:hover {
+		background: var(--color-neutral-muted);
+		color: var(--color-fg-default);
+	}
+
+	.preview-mode-segmented button.active {
+		background: var(--color-accent-fg);
+		color: var(--color-btn-fg, #ffffff);
+		font-weight: 600;
+	}
+
+	.theme-advanced-accordion {
+		margin-top: 2px;
 	}
 
 	/* Deletes the imported theme the picker shows; only there while one is. */

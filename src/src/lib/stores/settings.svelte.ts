@@ -41,8 +41,11 @@ import {
 import { getSupportedLanguages, type LanguageCode, type TranslationKey } from '../utils/i18n.js';
 import { normalizeThemeColorOverrides, withThemeColor, type ThemeColorOverrides } from '../utils/themeColorSlots.js';
 import {
+	DEFAULT_PREVIEW_COLOR_MODE,
 	DEFAULT_PREVIEW_THEME,
+	resolvePreviewColorMode,
 	resolvePreviewTheme,
+	type PreviewColorMode,
 	type PreviewThemeSetting,
 } from '../utils/previewThemes.js';
 
@@ -616,6 +619,7 @@ export class SettingsStore {
 	zoomLevel = $state(ZOOM_LEVEL_RANGE.default);
 	theme = $state<ThemeSetting>(DEFAULT_THEME);
 	previewTheme = $state<PreviewThemeSetting>(DEFAULT_PREVIEW_THEME);
+	previewColorMode = $state<PreviewColorMode>(DEFAULT_PREVIEW_COLOR_MODE);
 	pinnedToc = $state(false);
 	tocSide = $state<'left' | 'right'>('left');
 	/**
@@ -1198,6 +1202,11 @@ export function createSettingsPersistence(): PersistedSetting<SettingsStore>[] {
 			key: 'preview.theme',
 			read: (s) => s.previewTheme,
 			load: (s, raw) => { s.previewTheme = resolvePreviewTheme(raw); },
+		},
+		{
+			key: 'preview.colorMode',
+			read: (s) => s.previewColorMode,
+			load: (s, raw) => { s.previewColorMode = resolvePreviewColorMode(raw); },
 		},
 		booleanSetting('editor.showEditorToolbar', (s) => s.showEditorToolbar, (s, v) => { s.showEditorToolbar = v; }),
 		{

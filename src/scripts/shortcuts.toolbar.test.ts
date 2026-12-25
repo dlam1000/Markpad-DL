@@ -732,11 +732,13 @@ describe('title bar toolbar', () => {
 		// Home over a tab keeps its own toggle, so the tab underneath is one click back.
 		assert.deepEqual(visibleTitlebarActionIds({ ...documentContext, showHome: true }), [
 			'home',
-			'theme',
+			'editorTheme',
+			'previewTheme',
 			'settings',
 		]);
 		assert.deepEqual(visibleTitlebarActionIds({ ...documentContext, hasActiveTab: false }), [
-			'theme',
+			'editorTheme',
+			'previewTheme',
 			'settings',
 		]);
 	});
@@ -783,6 +785,19 @@ describe('title bar toolbar', () => {
 		assert.equal(normalizeTitlebarToolbarPlacement({ edit: 'menu' }).viewMode, 'menu');
 		assert.equal(normalizeTitlebarToolbarPlacement({ split: 'menu', viewMode: 'bar' }).viewMode, 'bar');
 		assert.equal(normalizeTitlebarToolbarPlacement({}).viewMode, 'bar');
+	});
+
+	test('legacy single theme action migrates to editorTheme and previewTheme', () => {
+		const order = normalizeTitlebarToolbarOrder(['find', 'theme', 'settings']);
+		assert.deepEqual(order.slice(0, 4), ['find', 'editorTheme', 'previewTheme', 'settings']);
+		assert.ok(!order.includes('theme'));
+
+		assert.deepEqual(normalizeTitlebarToolbarHidden(['theme', 'find']), ['find', 'editorTheme', 'previewTheme']);
+		assert.deepEqual(normalizeTitlebarToolbarHidden(['theme', 'editorTheme']), ['editorTheme']);
+
+		const placement = normalizeTitlebarToolbarPlacement({ theme: 'bar', previewTheme: 'menu' });
+		assert.equal(placement.editorTheme, 'bar');
+		assert.equal(placement.previewTheme, 'menu');
 	});
 
 	test('the mode is read off the two tab flags, split first', () => {

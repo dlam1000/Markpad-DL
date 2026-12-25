@@ -135,6 +135,8 @@ fn bindings_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::get_saved_vscode_themes,
             commands::read_vscode_theme,
             commands::install_vscode_theme,
+            commands::import_vscode_theme_files,
+            commands::open_vscode_themes_dir,
             commands::delete_vscode_theme,
             commands::get_saved_preview_themes,
             commands::read_preview_theme,

@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {
 	BUILTIN_PREVIEW_THEMES,
 	buildBuiltinPreviewThemeCss,
+	isPreviewColorMode,
 	isPreviewThemeSetting,
+	resolveEffectivePreviewColorMode,
+	resolvePreviewColorMode,
 	resolvePreviewTheme,
 } from '../src/lib/utils/previewThemes.js';
 import {
@@ -26,6 +29,21 @@ test('preview theme setting validation and fallback', () => {
 	assert.equal(resolvePreviewTheme('paper'), 'paper');
 	assert.equal(resolvePreviewTheme('invalid'), 'default');
 	assert.equal(resolvePreviewTheme(null), 'default');
+});
+
+test('preview color mode validation and resolution', () => {
+	assert.equal(isPreviewColorMode('system'), true);
+	assert.equal(isPreviewColorMode('light'), true);
+	assert.equal(isPreviewColorMode('dark'), true);
+	assert.equal(isPreviewColorMode('followEditor'), false);
+	assert.equal(isPreviewColorMode('invalid'), false);
+	assert.equal(resolvePreviewColorMode('dark'), 'dark');
+	assert.equal(resolvePreviewColorMode('followEditor'), 'system');
+	assert.equal(resolvePreviewColorMode(null), 'system');
+	assert.equal(resolveEffectivePreviewColorMode('system', true), 'dark');
+	assert.equal(resolveEffectivePreviewColorMode('system', false), 'light');
+	assert.equal(resolveEffectivePreviewColorMode('light', true), 'light');
+	assert.equal(resolveEffectivePreviewColorMode('dark', false), 'dark');
 });
 
 test('all 5 built-in preview themes emit light, dark, and print-root CSS', () => {
@@ -188,8 +206,25 @@ test('all 26 locales define every new preview-theme and originalMarkpad key', ()
 		'settings.previewThemeImportSuccess',
 		'settings.previewThemeImportFailed',
 		'menu.originalMarkpad',
+		'menu.editorTheme',
+		'menu.previewTheme',
+		'tooltip.editorTheme',
+		'tooltip.previewTheme',
 		'theme.previewThemes',
 		'theme.previewDefault',
+		'theme.shortSystem',
+		'theme.shortLight',
+		'theme.shortDark',
+		'settings.editorThemeSection',
+		'settings.editorThemeSectionHint',
+		'settings.previewThemeSection',
+		'settings.previewColorMode',
+		'settings.previewColorModeCustomHint',
+		'settings.importVscodeJsonFiles',
+		'settings.openVscodeThemesFolder',
+		'settings.vscodeThemeImportSuccess',
+		'settings.vscodeThemeImportFailed',
+		'settings.customColorTweaks',
 	];
 
 	const getNested = (dict: Translation, dotted: string): unknown =>
@@ -206,7 +241,7 @@ test('all 26 locales define every new preview-theme and originalMarkpad key', ()
 			const value = getNested(dict, key);
 			assert.equal(typeof value, 'string', `${code} missing ${key}`);
 			assert.ok((value as string).trim().length > 0, `${code} empty ${key}`);
-			if (key === 'settings.previewThemeImportSuccess') {
+			if (key === 'settings.previewThemeImportSuccess' || key === 'settings.vscodeThemeImportSuccess') {
 				assert.ok((value as string).includes('{{count}}'), `${code} ${key} missing {{count}}`);
 			}
 		}

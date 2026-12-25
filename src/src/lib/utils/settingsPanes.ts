@@ -267,6 +267,7 @@ export const SETTINGS_PANES: Record<'editor' | 'preview' | 'appearance' | 'color
 		rows: [
 			{ kind: 'custom', id: 'appearance-theme', labelKey: 'settings.theme' },
 			{ kind: 'custom', id: 'theme-import', labelKey: 'settings.importVSCodeTheme' },
+			{ kind: 'custom', id: 'preview-color-mode', labelKey: 'settings.previewColorMode' },
 			{ kind: 'custom', id: 'preview-theme', labelKey: 'settings.previewTheme' },
 			{ kind: 'custom', id: 'preview-theme-import', labelKey: 'settings.importPreviewTheme' },
 			...themeGroup('window'),

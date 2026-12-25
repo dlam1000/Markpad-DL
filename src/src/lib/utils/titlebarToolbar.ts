@@ -40,7 +40,8 @@ const TITLEBAR_TOOLBAR_ACTIONS: TitlebarToolbarAction[] = [
 	{ id: 'zen', labelKey: 'menu.zenMode', fallbackName: 'Zen Mode', sample: 'Z', defaultPlacement: 'menu' },
 	{ id: 'tabs', labelKey: 'settings.toolbarTabs', fallbackName: 'Show/Hide Tab Bar', sample: 'Tab', defaultPlacement: 'menu' },
 	{ id: 'zoom', labelKey: 'tooltip.resetZoom', fallbackName: 'Reset Zoom', sample: '%', defaultPlacement: 'menu', hintKey: 'settings.toolbarZoomedOnly' },
-	{ id: 'theme', labelKey: 'menu.changeTheme', fallbackName: 'Change Theme', sample: 'A', defaultPlacement: 'menu' },
+	{ id: 'editorTheme', labelKey: 'menu.editorTheme', fallbackName: 'Editor Theme', sample: 'ET', defaultPlacement: 'menu' },
+	{ id: 'previewTheme', labelKey: 'menu.previewTheme', fallbackName: 'Preview Theme', sample: 'PT', defaultPlacement: 'menu' },
 	{ id: 'settings', labelKey: 'tooltip.settings', fallbackName: 'Settings', sample: '...', defaultPlacement: 'menu', required: true },
 ];
 
@@ -67,13 +68,20 @@ const LEGACY_DEFAULT_ORDER = [
 ];
 
 function migrateLegacyViewOrder(order: readonly string[]): readonly string[] {
-	if (!order.some((id) => LEGACY_VIEW_IDS.includes(id))) return order;
-	// Never reordered: take the new default, which moves the group to the end.
-	const legacyOnly = order.filter((id) => LEGACY_DEFAULT_ORDER.includes(id));
-	if (legacyOnly.join() === LEGACY_DEFAULT_ORDER.join()) return DEFAULT_TITLEBAR_TOOLBAR_ORDER;
-	// Reordered: the group takes Edit's slot, the later of the two by default.
-	const slot = order.includes('edit') ? 'edit' : 'split';
-	return order.flatMap((id) => (id === slot ? ['viewMode'] : LEGACY_VIEW_IDS.includes(id) ? [] : [id]));
+	let migrated: readonly string[] = order;
+	if (migrated.some((id) => LEGACY_VIEW_IDS.includes(id))) {
+		// Never reordered: take the new default, which moves the group to the end.
+		const legacyOnly = migrated.filter((id) => LEGACY_DEFAULT_ORDER.includes(id));
+		if (legacyOnly.join() === LEGACY_DEFAULT_ORDER.join()) return DEFAULT_TITLEBAR_TOOLBAR_ORDER;
+		// Reordered: the group takes Edit's slot, the later of the two by default.
+		const slot = migrated.includes('edit') ? 'edit' : 'split';
+		migrated = migrated.flatMap((id) => (id === slot ? ['viewMode'] : LEGACY_VIEW_IDS.includes(id) ? [] : [id]));
+	}
+	// Migrate legacy single `theme` button to `editorTheme` + `previewTheme`.
+	if (migrated.includes('theme')) {
+		migrated = migrated.flatMap((id) => (id === 'theme' ? ['editorTheme', 'previewTheme'] : [id]));
+	}
+	return migrated;
 }
 
 export type ViewMode = 'preview' | 'split' | 'edit';
@@ -103,8 +111,16 @@ export function normalizeTitlebarToolbarHidden(hidden: readonly string[] | null 
 	const normalized: string[] = [];
 	// Hidden only if both halves were: one visible half still had a button.
 	const legacyHidden = LEGACY_VIEW_IDS.every((id) => hidden?.includes(id));
+	const legacyThemeHidden =
+		Boolean(hidden?.includes('theme')) &&
+		!hidden?.includes('editorTheme') &&
+		!hidden?.includes('previewTheme');
 
-	for (const id of [...(hidden ?? []), ...(legacyHidden ? ['viewMode'] : [])]) {
+	for (const id of [
+		...(hidden ?? []),
+		...(legacyHidden ? ['viewMode'] : []),
+		...(legacyThemeHidden ? ['editorTheme', 'previewTheme'] : []),
+	]) {
 		if (!knownToolbarIds.has(id) || requiredToolbarIds.has(id) || normalized.includes(id)) continue;
 		normalized.push(id);
 	}
@@ -118,6 +134,11 @@ export function normalizeTitlebarToolbarPlacement(
 	const normalized = { ...DEFAULT_TITLEBAR_TOOLBAR_PLACEMENT };
 	const legacy = placement?.split ?? placement?.edit;
 	if (placement && !('viewMode' in placement) && (legacy === 'bar' || legacy === 'menu')) normalized.viewMode = legacy;
+	const legacyTheme = placement?.theme;
+	if (placement && (legacyTheme === 'bar' || legacyTheme === 'menu')) {
+		if (!('editorTheme' in placement)) normalized.editorTheme = legacyTheme;
+		if (!('previewTheme' in placement)) normalized.previewTheme = legacyTheme;
+	}
 
 	for (const [id, value] of Object.entries(placement ?? {})) {
 		if (!knownToolbarIds.has(id)) continue;
@@ -225,7 +246,8 @@ export function visibleTitlebarActionIds(context: TitlebarActionContext): string
 	}
 
 	if (context.zoomLevel && context.zoomLevel !== 100) list.push('zoom');
-	list.push('theme');
+	list.push('editorTheme');
+	list.push('previewTheme');
 	list.push('settings');
 
 	return list;

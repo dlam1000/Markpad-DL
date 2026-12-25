@@ -1,8 +1,11 @@
+import { untrack } from 'svelte';
 import { systemDarkQuery } from './colorsEffect.svelte.js';
 import { detectColorBase, scopeCustomCssForPreview } from './previewCssCompat.js';
 import {
 	buildBuiltinPreviewThemeCss,
 	isBuiltinPreviewThemeId,
+	resolveEffectivePreviewColorMode,
+	type PreviewColorMode,
 	type PreviewThemeSetting,
 } from './previewThemes.js';
 
@@ -10,16 +13,8 @@ export const PREVIEW_THEME_STYLE_ID = 'markpad-preview-theme-style';
 
 export interface PreviewThemeEffectDeps {
 	readPreviewTheme(slug: string): Promise<string>;
+	onEffectiveModeChange?(): void;
 	onLoadFailed?(error: unknown): void;
-}
-
-function getEffectiveColorMode(appTheme: string, prefersDark: boolean): 'light' | 'dark' {
-	if (appTheme === 'dark') return 'dark';
-	if (appTheme === 'light') return 'light';
-	const root = typeof document !== 'undefined' ? document.documentElement : null;
-	if (root?.dataset.themeType === 'dark') return 'dark';
-	if (root?.dataset.themeType === 'light') return 'light';
-	return prefersDark ? 'dark' : 'light';
 }
 
 function ensureStyleElement(): HTMLStyleElement {
@@ -38,44 +33,37 @@ function clearStyleElement(): void {
 
 /**
  * Keeps the active preview theme stylesheet and `data-preview-theme` /
- * `data-color-mode` attributes on `<html>` synchronized with settings and
- * effective light/dark appearance (including async VS Code themes).
+ * `data-preview-color-mode` / `data-color-mode` attributes on `<html>`
+ * synchronized independently from the editor theme.
  */
 export function followPreviewTheme(
 	getPreviewTheme: () => PreviewThemeSetting,
-	getAppTheme: () => string,
+	getPreviewColorMode: () => PreviewColorMode,
 	deps: PreviewThemeEffectDeps,
 ): void {
 	const prefersDark = systemDarkQuery();
-	let domThemeTick = $state(0);
 	let requestId = 0;
-
-	$effect(() => {
-		if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
-		const observer = new MutationObserver(() => {
-			domThemeTick += 1;
-		});
-		observer.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme', 'data-theme-type'],
-		});
-		return () => observer.disconnect();
-	});
+	let lastEffectiveMode: 'light' | 'dark' | null = null;
 
 	$effect(() => {
 		const previewTheme = getPreviewTheme();
-		const appTheme = getAppTheme();
+		const previewColorMode = getPreviewColorMode();
 		const dark = prefersDark.current;
-		void domThemeTick;
 
 		if (typeof document === 'undefined') return;
 		const currentRequest = ++requestId;
-		const mode = getEffectiveColorMode(appTheme, dark);
+		const mode = resolveEffectivePreviewColorMode(previewColorMode, dark);
 		const root = document.documentElement;
+
+		root.dataset.previewColorMode = mode;
+		if (lastEffectiveMode !== null && lastEffectiveMode !== mode) {
+			untrack(() => deps.onEffectiveModeChange?.());
+		}
+		lastEffectiveMode = mode;
 
 		if (previewTheme === 'default') {
 			delete root.dataset.previewTheme;
-			delete root.dataset.colorMode;
+			root.dataset.colorMode = mode;
 			clearStyleElement();
 			return;
 		}

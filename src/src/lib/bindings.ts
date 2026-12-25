@@ -223,6 +223,8 @@ export const commands = {
 	 *  is held to the same size limit as a downloaded theme.
 	 */
 	installVscodeTheme: (name: string, json: string) => __TAURI_INVOKE<null>("install_vscode_theme", { name, json }),
+	importVscodeThemeFiles: (paths: string[]) => __TAURI_INVOKE<string[]>("import_vscode_theme_files", { paths }),
+	openVscodeThemesDir: () => __TAURI_INVOKE<string>("open_vscode_themes_dir"),
 	deleteVscodeTheme: (name: string) => __TAURI_INVOKE<null>("delete_vscode_theme", { name }),
 	getSavedPreviewThemes: () => __TAURI_INVOKE<PreviewThemeEntry[]>("get_saved_preview_themes"),
 	readPreviewTheme: (slug: string) => __TAURI_INVOKE<string>("read_preview_theme", { slug }),

@@ -21,6 +21,7 @@ import { MERMAID_PRINT_THEME } from './mermaidPrint.js';
 import { normalizePreviewMaxWidth } from './previewWidth.js';
 import { hasExportableDocument } from './tabFileActions.js';
 import { isSafeCssColor } from './theme.js';
+import type { PreviewColorMode } from './previewThemes.js';
 
 /**
  * The Preview settings the live preview wears as inline styles: the font on
@@ -72,6 +73,8 @@ export interface ExportContext {
 	 * `exportThemeAttribute` below), so the diagrams have to be baked to match.
 	 */
 	mermaidTheme: string;
+	/** Independent preview appearance mode used for HTML export theme selection. */
+	previewColorMode?: PreviewColorMode;
 	/**
 	 * Stand-ins for tests. Omitted, `renderRichContent` loads what the
 	 * document needs through the same per-window instances the preview uses,
@@ -511,6 +514,10 @@ export async function exportAsHtml(ctx: ExportContext): Promise<ExportHtmlResult
 	let styles = '';
 	for (const sheet of document.styleSheets) {
 		try {
+			// Skip editor-only VS Code theme stylesheet so it does not leak into exported HTML.
+			if ((sheet.ownerNode as { id?: string } | null | undefined)?.id === 'vscode-theme-style') {
+				continue;
+			}
 			for (const rule of sheet.cssRules) {
 				// The stylesheet's own URL is the base KaTeX's relative font
 				// sources resolve against, and it is only available here.
@@ -524,11 +531,16 @@ export async function exportAsHtml(ctx: ExportContext): Promise<ExportHtmlResult
 	const article = await buildExportArticle(ctx);
 	styles = await embedExportFonts(styles, article.root);
 
+	const exportTheme =
+		ctx.previewColorMode === 'light' || ctx.previewColorMode === 'dark'
+			? ctx.previewColorMode
+			: ctx.previewColorMode === 'system'
+				? undefined
+				: (document.documentElement.dataset.previewColorMode ?? document.documentElement.dataset.theme);
+
 	let pageBackground: string | null = null;
-	if (document.documentElement.dataset.previewTheme) {
-		const previewEl =
-			document.querySelector<HTMLElement>('.viewer-content > .markdown-body') ??
-			document.querySelector<HTMLElement>('.markdown-body');
+	if (document.documentElement.dataset.previewTheme || exportTheme) {
+		const previewEl = document.querySelector<HTMLElement>('.markdown-body');
 		if (previewEl) {
 			const computed = getComputedStyle(previewEl).backgroundColor?.trim();
 			if (computed && computed !== 'transparent' && computed !== 'rgba(0, 0, 0, 0)') {
@@ -538,7 +550,7 @@ export async function exportAsHtml(ctx: ExportContext): Promise<ExportHtmlResult
 	}
 
 	const fullHtml = buildExportDocument({
-		theme: document.documentElement.dataset.theme,
+		theme: exportTheme,
 		previewTheme: document.documentElement.dataset.previewTheme,
 		colorMode: document.documentElement.dataset.colorMode,
 		pageBackground,

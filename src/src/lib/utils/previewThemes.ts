@@ -2,7 +2,26 @@ export type BuiltinPreviewThemeId = 'cobalt' | 'classic' | 'paper' | 'minimal' |
 
 export type PreviewThemeSetting = 'default' | BuiltinPreviewThemeId | `custom:${string}`;
 
+export type PreviewColorMode = 'system' | 'light' | 'dark';
+
 export const DEFAULT_PREVIEW_THEME: PreviewThemeSetting = 'default';
+export const DEFAULT_PREVIEW_COLOR_MODE: PreviewColorMode = 'system';
+
+export function isPreviewColorMode(value: unknown): value is PreviewColorMode {
+	return value === 'system' || value === 'light' || value === 'dark';
+}
+
+export function resolvePreviewColorMode(raw: unknown): PreviewColorMode {
+	return isPreviewColorMode(raw) ? raw : DEFAULT_PREVIEW_COLOR_MODE;
+}
+
+export function resolveEffectivePreviewColorMode(
+	mode: PreviewColorMode,
+	systemPrefersDark: boolean,
+): 'light' | 'dark' {
+	if (mode === 'light' || mode === 'dark') return mode;
+	return systemPrefersDark ? 'dark' : 'light';
+}
 
 export interface PreviewThemeTokens {
 	'--md-bg': string;

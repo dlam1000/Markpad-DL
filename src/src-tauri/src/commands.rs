@@ -735,15 +735,216 @@ pub fn install_vscode_theme(app: AppHandle, name: String, json: String) -> Resul
     write_vscode_theme(&themes_dir(&app)?, &name, &json)
 }
 
+fn strip_jsonc(input: &str) -> String {
+    let input = input.strip_prefix('\u{feff}').unwrap_or(input);
+    let chars: Vec<char> = input.chars().collect();
+    let len = chars.len();
+    let mut no_comments = String::with_capacity(input.len());
+    let mut i = 0;
+    let mut in_string = false;
+
+    while i < len {
+        let ch = chars[i];
+        if in_string {
+            no_comments.push(ch);
+            if ch == '\\' && i + 1 < len {
+                i += 1;
+                no_comments.push(chars[i]);
+            } else if ch == '"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        if ch == '"' {
+            in_string = true;
+            no_comments.push(ch);
+            i += 1;
+            continue;
+        }
+        if ch == '/' && i + 1 < len && chars[i + 1] == '/' {
+            i += 2;
+            while i < len && chars[i] != '\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if ch == '/' && i + 1 < len && chars[i + 1] == '*' {
+            i += 2;
+            while i + 1 < len && !(chars[i] == '*' && chars[i + 1] == '/') {
+                i += 1;
+            }
+            i = (i + 2).min(len);
+            continue;
+        }
+        no_comments.push(ch);
+        i += 1;
+    }
+
+    // Remove trailing commas before `}` or `]` outside of string literals.
+    let nc: Vec<char> = no_comments.chars().collect();
+    let nlen = nc.len();
+    let mut out = String::with_capacity(no_comments.len());
+    let mut j = 0;
+    in_string = false;
+    while j < nlen {
+        let ch = nc[j];
+        if in_string {
+            out.push(ch);
+            if ch == '\\' && j + 1 < nlen {
+                j += 1;
+                out.push(nc[j]);
+            } else if ch == '"' {
+                in_string = false;
+            }
+            j += 1;
+            continue;
+        }
+        if ch == '"' {
+            in_string = true;
+            out.push(ch);
+            j += 1;
+            continue;
+        }
+        if ch == ',' {
+            let mut k = j + 1;
+            while k < nlen && nc[k].is_whitespace() {
+                k += 1;
+            }
+            if k < nlen && (nc[k] == '}' || nc[k] == ']') {
+                j += 1;
+                continue;
+            }
+        }
+        out.push(ch);
+        j += 1;
+    }
+    out
+}
+
+fn is_json_theme_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("json") || e.eq_ignore_ascii_case("jsonc"))
+        .unwrap_or(false)
+}
+
+fn sanitize_vscode_theme_name(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let mut out = String::new();
+    let mut last_dash = false;
+    for ch in trimmed.chars() {
+        if matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || ch.is_control() {
+            if !last_dash && !out.is_empty() {
+                out.push('-');
+                last_dash = true;
+            }
+        } else if ch == '-' {
+            if !last_dash {
+                out.push('-');
+                last_dash = true;
+            }
+        } else {
+            out.push(ch);
+            last_dash = false;
+        }
+    }
+    let cleaned = out.trim_matches([' ', '.', '-']);
+    let mut limited = String::new();
+    for ch in cleaned.chars() {
+        if limited.chars().count() >= 64 {
+            break;
+        }
+        limited.push(ch);
+    }
+    let limited = limited.trim_end_matches([' ', '.', '-']);
+    if limited.is_empty() {
+        "imported-vscode-theme".to_string()
+    } else {
+        limited.to_string()
+    }
+}
+
 fn write_vscode_theme(themes_dir: &Path, name: &str, json: &str) -> Result<(), String> {
     let name = safe_path_component(name, "theme name")?;
     if json.len() as u64 > MAX_THEME_JSON_BYTES {
         return Err("Theme exceeds the allowed size".to_string());
     }
-    serde_json::from_str::<serde_json::Value>(json).map_err(|e| e.to_string())?;
+    let cleaned = strip_jsonc(json);
+    let value: serde_json::Value =
+        serde_json::from_str(&cleaned).map_err(|e| e.to_string())?;
+    if !value.is_object() {
+        return Err("Theme JSON must be an object".to_string());
+    }
     fs::create_dir_all(themes_dir).map_err(|e| e.to_string())?;
-    atomic_write(&themes_dir.join(format!("{}.json", name)), json.as_bytes())
+    atomic_write(&themes_dir.join(format!("{}.json", name)), cleaned.as_bytes())
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn import_vscode_theme_files(
+    app: AppHandle,
+    paths: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let dir = themes_dir(&app)?;
+    let mut imported = Vec::new();
+    let mut seen_names = std::collections::HashSet::new();
+
+    for raw in paths {
+        let p = std::path::PathBuf::from(raw.trim());
+        let Ok(meta) = fs::symlink_metadata(&p) else {
+            continue;
+        };
+        if meta.file_type().is_symlink() || !meta.is_file() || !is_json_theme_file(&p) {
+            continue;
+        }
+        if meta.len() > MAX_THEME_JSON_BYTES {
+            continue;
+        }
+        let Ok(raw_text) = fs::read_to_string(&p) else {
+            continue;
+        };
+        let cleaned = strip_jsonc(&raw_text);
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&cleaned) else {
+            continue;
+        };
+        let Some(obj) = value.as_object() else {
+            continue;
+        };
+        let raw_name = obj
+            .get("name")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or_else(|| p.file_stem().and_then(|s| s.to_str()))
+            .unwrap_or("imported-vscode-theme");
+        let sanitized = sanitize_vscode_theme_name(raw_name);
+        let name = safe_path_component(&sanitized, "theme name")?.to_string();
+        if !seen_names.insert(name.clone()) {
+            continue;
+        }
+        write_vscode_theme(&dir, &name, &cleaned)?;
+        imported.push(name);
+    }
+
+    if imported.is_empty() {
+        return Err("No valid VS Code theme .json files found".to_string());
+    }
+    Ok(imported)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn open_vscode_themes_dir(app: AppHandle) -> Result<String, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = themes_dir(&app)?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dir_str = dir.to_string_lossy().to_string();
+    app.opener()
+        .open_path(dir_str.clone(), None::<&str>)
+        .map_err(|e| e.to_string())?;
+    Ok(dir_str)
 }
 
 #[tauri::command]
@@ -1687,6 +1888,14 @@ pub(crate) mod tests {
         assert!(write_vscode_theme(&themes, "../escape", "{}").is_err());
         assert!(write_vscode_theme(&themes, "broken", "not json").is_err());
         assert!(!themes.join("broken.json").exists());
+        assert!(write_vscode_theme(&themes, "array", "[]").is_err());
+
+        let jsonc = "\u{feff}{\n  // line comment\n  \"type\": \"dark\", /* block */\n  \"colors\": { \"editor.background\": \"#111111\", },\n}";
+        write_vscode_theme(&themes, "jsonc-theme", jsonc).unwrap();
+        let saved = fs::read_to_string(themes.join("jsonc-theme.json")).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(parsed["type"], "dark");
+        assert_eq!(parsed["colors"]["editor.background"], "#111111");
         let _ = fs::remove_dir_all(themes.parent().unwrap());
     }
 

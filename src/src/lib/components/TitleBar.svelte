@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { commands, type PreviewThemeEntry } from '../bindings.js';
-	import { BUILTIN_PREVIEW_THEMES, type PreviewThemeSetting } from '../utils/previewThemes.js';
+	import { BUILTIN_PREVIEW_THEMES, type PreviewColorMode, type PreviewThemeSetting } from '../utils/previewThemes.js';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { fly } from 'svelte/transition';
 	import iconUrl from '../../assets/icon.png';
@@ -62,6 +62,8 @@
 		onSetTheme,
 		previewTheme = 'default',
 		onSetPreviewTheme,
+		previewColorMode = 'system',
+		onSetPreviewColorMode,
 		onopenSettings,
 		onfind,
 	} = $props<{
@@ -109,6 +111,8 @@
 		onSetTheme?: (theme: string) => void;
 		previewTheme?: PreviewThemeSetting;
 		onSetPreviewTheme?: (theme: PreviewThemeSetting) => void;
+		previewColorMode?: PreviewColorMode;
+		onSetPreviewColorMode?: (mode: PreviewColorMode) => void;
 		onopenSettings?: () => void;
 		onfind?: () => void;
 	}>();
@@ -204,7 +208,7 @@
 			}
 
 			const kebabBtn = document.querySelector('.kebab-btn') as HTMLElement;
-			if (kebabBtn && !popovers.kebabMenuOpen && !popovers.homeMenuOpen && !popovers.themeMenuOpen) {
+			if (kebabBtn && !popovers.kebabMenuOpen && !popovers.homeMenuOpen && !popovers.editorThemeMenuOpen && !popovers.previewThemeMenuOpen) {
 				const rect = kebabBtn.getBoundingClientRect();
 				tooltip.text = `${zoomLevel}%`;
 				tooltip.shortcut = '';
@@ -268,12 +272,17 @@
 	let savedPreviewThemes = $state<PreviewThemeEntry[]>([]);
 	
 	$effect(() => {
-		if (popovers.themeMenuOpen) {
+		if (popovers.editorThemeMenuOpen) {
 			commands.getSavedVscodeThemes()
 				.then((themes) => {
 					savedVscodeThemes = themes as string[];
 				})
 				.catch(console.error);
+		}
+	});
+
+	$effect(() => {
+		if (popovers.previewThemeMenuOpen) {
 			commands.getSavedPreviewThemes()
 				.then((themes) => {
 					savedPreviewThemes = themes;
@@ -292,12 +301,12 @@
 
 	function handleSetTheme(t: string) {
 		if (onSetTheme) onSetTheme(t);
-		popovers.themeMenuOpen = false;
+		popovers.editorThemeMenuOpen = false;
 	}
 
 	function handleSetPreviewTheme(next: PreviewThemeSetting) {
 		onSetPreviewTheme?.(next);
-		popovers.themeMenuOpen = false;
+		popovers.previewThemeMenuOpen = false;
 	}
 
 	$effect(() => popovers.listenForDismiss(window));
@@ -317,7 +326,8 @@
 					e.stopPropagation();
 					popovers.homeMenuOpen = !popovers.homeMenuOpen;
 					if (popovers.homeMenuOpen) {
-						popovers.themeMenuOpen = false;
+						popovers.editorThemeMenuOpen = false;
+						popovers.previewThemeMenuOpen = false;
 						popovers.kebabMenuOpen = false;
 						hideTooltip();
 					}
@@ -612,7 +622,8 @@
 					e.stopPropagation();
 					popovers.kebabMenuOpen = !popovers.kebabMenuOpen;
 					if (popovers.kebabMenuOpen) {
-						popovers.themeMenuOpen = false;
+						popovers.editorThemeMenuOpen = false;
+						popovers.previewThemeMenuOpen = false;
 						hideTooltip();
 					}
 				}}
@@ -921,19 +932,20 @@
 						</svg>
 						<span class="action-label">{t('settings.editorToolbar', currentLanguage)}</span>
 					</button>
-				{:else if id === 'theme'}
+				{:else if id === 'editorTheme'}
 					<div class="theme-dropdown-container">
 						<button
-							class="title-action-btn {popovers.themeMenuOpen ? 'active' : ''}"
+							class="title-action-btn {popovers.editorThemeMenuOpen ? 'active' : ''}"
 							onclick={(e) => {
 								e.stopPropagation();
-								popovers.themeMenuOpen = !popovers.themeMenuOpen;
-								if (popovers.themeMenuOpen) hideTooltip();
+								popovers.previewThemeMenuOpen = false;
+								popovers.editorThemeMenuOpen = !popovers.editorThemeMenuOpen;
+								if (popovers.editorThemeMenuOpen) hideTooltip();
 							}}
-							aria-label={t('tooltip.changeTheme', currentLanguage)}
-														onmouseenter={(e) => {
-														if (!popovers.themeMenuOpen) showTooltip(e, t('tooltip.changeTheme', currentLanguage));
-												}}
+							aria-label={t('tooltip.editorTheme', currentLanguage)}
+							onmouseenter={(e) => {
+								if (!popovers.editorThemeMenuOpen) showTooltip(e, t('tooltip.editorTheme', currentLanguage));
+							}}
 							onmousedown={(e) => e.preventDefault()}
 							onmouseleave={hideTooltip}
 							transition:fly={{ x: 10, duration: 200 }}>
@@ -957,9 +969,9 @@
 								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
 									><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
 							{/if}
-							<span class="action-label">{t('menu.changeTheme', currentLanguage)}</span>
+							<span class="action-label">{t('menu.editorTheme', currentLanguage)}</span>
 						</button>
-						{#if popovers.themeMenuOpen}
+						{#if popovers.editorThemeMenuOpen}
 							<div
 								class="theme-menu"
 								role="menu"
@@ -967,19 +979,74 @@
 								transition:fly={{ y: 5, duration: 150 }}
 								onclick={(e) => e.stopPropagation()}
 								onkeydown={(e) => {
-									if (e.key === 'Escape') popovers.themeMenuOpen = false;
+									if (e.key === 'Escape') popovers.editorThemeMenuOpen = false;
 								}}>
 								<button class="theme-option {theme === 'system' ? 'selected' : ''}" onclick={() => handleSetTheme('system')}> {t('theme.followSystem', currentLanguage)} </button>
 								<button class="theme-option {theme === 'light' ? 'selected' : ''}" onclick={() => handleSetTheme('light')}> {t('theme.defaultLight', currentLanguage)} </button>
 								<button class="theme-option {theme === 'dark' ? 'selected' : ''}" onclick={() => handleSetTheme('dark')}> {t('theme.defaultDark', currentLanguage)} </button>
 								{#if savedVscodeThemes.length > 0}
 									<div class="theme-menu-divider"></div>
-									{#each savedVscodeThemes as t}
-										<button class="theme-option {theme === `vscode:${t}` ? 'selected' : ''}" onclick={() => handleSetTheme(`vscode:${t}`)}>
-											{t}
+									{#each savedVscodeThemes as vscodeThemeName}
+										<button class="theme-option {theme === `vscode:${vscodeThemeName}` ? 'selected' : ''}" onclick={() => handleSetTheme(`vscode:${vscodeThemeName}`)}>
+											{vscodeThemeName}
 										</button>
 									{/each}
 								{/if}
+							</div>
+						{/if}
+					</div>
+				{:else if id === 'previewTheme'}
+					<div class="theme-dropdown-container">
+						<button
+							class="title-action-btn {popovers.previewThemeMenuOpen ? 'active' : ''}"
+							onclick={(e) => {
+								e.stopPropagation();
+								popovers.editorThemeMenuOpen = false;
+								popovers.previewThemeMenuOpen = !popovers.previewThemeMenuOpen;
+								if (popovers.previewThemeMenuOpen) hideTooltip();
+							}}
+							aria-label={t('tooltip.previewTheme', currentLanguage)}
+							onmouseenter={(e) => {
+								if (!popovers.previewThemeMenuOpen) showTooltip(e, t('tooltip.previewTheme', currentLanguage));
+							}}
+							onmousedown={(e) => e.preventDefault()}
+							onmouseleave={hideTooltip}
+							transition:fly={{ x: 10, duration: 200 }}>
+							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+							</svg>
+							<span class="action-label">{t('menu.previewTheme', currentLanguage)}</span>
+						</button>
+						{#if popovers.previewThemeMenuOpen}
+							<div
+								class="theme-menu preview-theme-menu"
+								role="menu"
+								tabindex="-1"
+								transition:fly={{ y: 5, duration: 150 }}
+								onclick={(e) => e.stopPropagation()}
+								onkeydown={(e) => {
+									if (e.key === 'Escape') popovers.previewThemeMenuOpen = false;
+								}}>
+								<div class="preview-mode-strip" role="group" aria-label={t('settings.previewColorMode', currentLanguage)}>
+									<button
+										type="button"
+										class="preview-mode-btn {previewColorMode === 'system' ? 'active' : ''}"
+										onclick={() => onSetPreviewColorMode?.('system')}>
+										{t('theme.shortSystem', currentLanguage)}
+									</button>
+									<button
+										type="button"
+										class="preview-mode-btn {previewColorMode === 'light' ? 'active' : ''}"
+										onclick={() => onSetPreviewColorMode?.('light')}>
+										{t('theme.shortLight', currentLanguage)}
+									</button>
+									<button
+										type="button"
+										class="preview-mode-btn {previewColorMode === 'dark' ? 'active' : ''}"
+										onclick={() => onSetPreviewColorMode?.('dark')}>
+										{t('theme.shortDark', currentLanguage)}
+									</button>
+								</div>
 								<div class="theme-menu-divider"></div>
 								<div class="theme-menu-label">{t('theme.previewThemes', currentLanguage)}</div>
 								<button class="theme-option {previewTheme === 'default' ? 'selected' : ''}" onclick={() => handleSetPreviewTheme('default')}>
@@ -1578,6 +1645,43 @@
 
 	.theme-option.selected {
 		color: var(--color-accent-fg);
+		font-weight: 600;
+	}
+
+	.preview-theme-menu {
+		min-width: 196px;
+	}
+
+	.preview-mode-strip {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 3px;
+		padding: 2px;
+	}
+
+	.preview-mode-btn {
+		border: 1px solid var(--color-border-muted);
+		background: transparent;
+		color: var(--color-fg-muted);
+		border-radius: 4px;
+		padding: 4px 6px;
+		font-size: 11px;
+		font-family: var(--win-font);
+		cursor: pointer;
+		white-space: nowrap;
+		text-align: center;
+		transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+	}
+
+	.preview-mode-btn:hover {
+		background-color: var(--color-canvas-subtle);
+		color: var(--color-fg-default);
+	}
+
+	.preview-mode-btn.active {
+		background-color: var(--color-accent-fg);
+		border-color: var(--color-accent-fg);
+		color: var(--color-btn-fg, #ffffff);
 		font-weight: 600;
 	}
 

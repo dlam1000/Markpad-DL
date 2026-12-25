@@ -80,7 +80,7 @@ export type ExportSettings = PreviewLayoutSettings &
  */
 export function exportContextFrom(
 	settings: ExportSettings,
-	doc: { rawContent: string; tabTitle: string; tabPath: string; mermaidTheme: string },
+	doc: { rawContent: string; tabTitle: string; tabPath: string; mermaidTheme: string; previewColorMode?: ExportContext['previewColorMode'] },
 ): ExportContext {
 	return {
 		...doc,

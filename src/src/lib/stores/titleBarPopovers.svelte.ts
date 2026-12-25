@@ -18,7 +18,8 @@ export function scopeLine(tag: WindowTag | null): { tagged: boolean; color: stri
  * and the window-level dismissal they share.
  */
 export class TitleBarPopovers {
-	themeMenuOpen = $state(false);
+	editorThemeMenuOpen = $state(false);
+	previewThemeMenuOpen = $state(false);
 	kebabMenuOpen = $state(false);
 	homeMenuOpen = $state(false);
 	tagEditorOpen = $state(false);
@@ -27,7 +28,7 @@ export class TitleBarPopovers {
 	tagError = $state('');
 
 	get anyOpen(): boolean {
-		return this.themeMenuOpen || this.kebabMenuOpen || this.homeMenuOpen || this.tagEditorOpen;
+		return this.editorThemeMenuOpen || this.previewThemeMenuOpen || this.kebabMenuOpen || this.homeMenuOpen || this.tagEditorOpen;
 	}
 
 	/**
@@ -202,7 +203,8 @@ export class TitleBarPopovers {
 
 	/** Closes every menu; the tag editor commits its draft on the way out. */
 	dismiss = () => {
-		this.themeMenuOpen = false;
+		this.editorThemeMenuOpen = false;
+		this.previewThemeMenuOpen = false;
 		this.kebabMenuOpen = false;
 		this.homeMenuOpen = false;
 		if (this.tagEditorOpen) this.applyTag();

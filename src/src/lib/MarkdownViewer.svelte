@@ -481,8 +481,9 @@ import { followActiveFile } from './sessions/fileWatch.svelte.js';
 		},
 	});
 
-	followPreviewTheme(() => settings.previewTheme, () => settings.theme, {
+	followPreviewTheme(() => settings.previewTheme, () => settings.previewColorMode, {
 		readPreviewTheme: (slug) => commands.readPreviewTheme(slug),
+		onEffectiveModeChange: () => { if (markdownBody) renderRichContent(); },
 		onLoadFailed: (e) => {
 			console.error("Failed to load preview theme", e);
 			settings.previewTheme = 'default';
@@ -1154,8 +1155,7 @@ import { followActiveFile } from './sessions/fileWatch.svelte.js';
 
 	function currentMermaidTheme() {
 		return resolveMermaidTheme({
-			theme: settings.theme,
-			datasetThemeType: document.documentElement.dataset.themeType,
+			theme: settings.previewColorMode,
 			systemPrefersDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
 		});
 	}
@@ -1846,6 +1846,7 @@ import { followActiveFile } from './sessions/fileWatch.svelte.js';
 				// `exportThemeAttribute`), and Mermaid bakes its theme into the SVG,
 				// so the diagrams have to be rendered for the same appearance.
 				mermaidTheme: currentMermaidTheme(),
+				previewColorMode: settings.previewColorMode,
 			}),
 		);
 		if (result?.missingImages) {
@@ -2828,6 +2829,8 @@ import { followActiveFile } from './sessions/fileWatch.svelte.js';
 		onSetTheme={(t: string) => (settings.theme = resolveTheme(t))}
 		previewTheme={settings.previewTheme}
 		onSetPreviewTheme={(t) => (settings.previewTheme = t)}
+		previewColorMode={settings.previewColorMode}
+		onSetPreviewColorMode={(m) => (settings.previewColorMode = m)}
 		onopenSettings={() => (showSettings = true)}
 		onfind={triggerFindAction}
 		oncloseTab={closeTabAndWindowIfLast} />
@@ -2874,6 +2877,8 @@ import { followActiveFile } from './sessions/fileWatch.svelte.js';
 		onSetTheme={(t: string) => (settings.theme = resolveTheme(t))}
 		previewTheme={settings.previewTheme}
 		onSetPreviewTheme={(t) => (settings.previewTheme = t)}
+		previewColorMode={settings.previewColorMode}
+		onSetPreviewColorMode={(m) => (settings.previewColorMode = m)}
 		onopenSettings={() => (showSettings = true)}
 		onfind={triggerFindAction}
 		canGoBack={canGoBackInFileHistory}

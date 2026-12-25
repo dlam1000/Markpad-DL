@@ -20,7 +20,7 @@ test('titlebar menus close before a document context menu opens', () => {
 		const target = new EventTarget();
 		const bar = new TitleBarPopovers();
 		onTestFinished(runeEffect(() => bar.listenForDismiss(target)));
-		for (const menu of ['homeMenuOpen', 'themeMenuOpen', 'kebabMenuOpen'] as const) {
+		for (const menu of ['homeMenuOpen', 'editorThemeMenuOpen', 'previewThemeMenuOpen', 'kebabMenuOpen'] as const) {
 			bar[menu] = true;
 			flushSync();
 
