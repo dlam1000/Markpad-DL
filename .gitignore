@@ -1,0 +1,27 @@
+# Workspace local & artifact directories
+tools/
+.temp/
+dist/
+releases/
+
+# AI Agent local directories
+.workbuddy/
+.agents/
+.claude/
+.codex/
+.cursor/
+
+# Build outputs & dependencies
+src/node_modules/
+src/build/
+src/.svelte-kit/
+src/src-tauri/target/
+src/src-tauri/gen/
+src/src-tauri/.cargo/config.toml
+
+# OS, editor & environment files
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

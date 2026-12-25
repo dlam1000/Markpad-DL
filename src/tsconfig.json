@@ -1,0 +1,26 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    // scripts/*.test.ts import their subjects with an explicit `.ts`
+    // extension, which is what `tsx` (the test runner's loader) resolves.
+    // Legal because the whole project is `noEmit` — nothing here is compiled
+    // to JS, so there is no output path for the extension to be wrong in.
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "strict": true,
+    "moduleResolution": "bundler"
+  },
+  // SvelteKit 3's generated `$app/tsconfig` declares no `include`, so the
+  // project lists its own. `scripts/` holds the whole Node test suite; without
+  // it every *.test.ts would be invisible to `npm run check`. `*` covers the
+  // root config files (vite.config.js, vitest.config.ts).
+  "include": ["src", "scripts", "*"]
+  // Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
+  // except #lib, which is declared in package.json "imports"
+}
